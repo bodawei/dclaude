@@ -1,11 +1,11 @@
 # Module brief
 
-A module is an implementation-level unit: larger than a function, smaller than the program. It
-owns a capability end-to-end and exposes a contract to the rest of the program. The human designs
-the boundary; the agent owns the implementation inside it.
+A module is an implementation-level unit: larger than a class or function, smaller than an app.
+It owns a capability end-to-end and exposes a contract to the rest of the system. The human
+designs the boundary; the agent owns the implementation inside it.
 
-In dclaude a module is usually one file under `lib/`, in one of three layers: loading,
-transformation or presentation. Say which layer in the brief.
+A module is not a service. A service is a deployable or process boundary. A package is the
+physical build/workspace unit that enforces the module boundary. Use the words distinctly.
 
 Write the brief before the code. If the brief cannot be written clearly, the module is not ready
 to implement.
@@ -25,9 +25,23 @@ it?
 The product or domain capability this module contributes to. Capabilities are language-agnostic;
 a capability may be delivered by more than one module.
 
-## Where it lives
+## Language / runtime and boundary
 
-The file under `lib/` that holds it, and its layer.
+The implementation language and runtime. State whether the module runs in-process, as a worker or
+service, as WASM, or as a CLI. If it may move behind a process boundary or to another language,
+say so here.
+
+## Contract format
+
+For an in-process module, the public interface in the implementation language is usually enough.
+For a cross-language boundary, use a language-neutral contract: OpenAPI, JSON Schema,
+protobuf/gRPC, AsyncAPI, or a CLI contract. Do not use one language's types as the contract for a
+module written in another.
+
+## Package / build unit
+
+Where it lives: a workspace package, a library target, a build-system project, or a folder inside
+a larger package. The package is the enforcement mechanism; the module is the design unit.
 
 ## Owns
 
@@ -39,14 +53,13 @@ The file under `lib/` that holds it, and its layer.
 
 ## Public interface
 
-The contract other modules may use: function signatures and the shapes they take and return, or
-for a user-facing module, the options and output format. Include error cases. Internal helpers
-are not part of the contract.
+The contract other modules may use: API routes, function signatures, events, or types. Include
+request/response shapes and error cases. Internal helpers are not part of the contract.
 
-## Inputs and state
+## Data ownership
 
-What the module reads (transcripts, the price file, terminal size, the clock) and any state it
-keeps between calls, such as the parse cache `--tail` uses.
+What data this module owns, where it lives, and who may read or write it. State explicitly if
+the module must not share a table or mutable store with another module.
 
 ## Dependencies
 
@@ -56,20 +69,29 @@ keeps between calls, such as the parse cache `--tail` uses.
 
 ## Error model
 
-What can fail, what the user sees, and what is skipped, shown as `?`, or reported with an exit
-code. Do not invent a new error shape if the codebase already has one.
+What can fail, what the caller sees, and what is retried, surfaced, or swallowed. Do not invent a
+new error shape if the codebase already has one.
+
+## Security and permissions
+
+Who may call the interface, what is authenticated, what is authorized, and what must never be
+logged. Link to the threat model or security project entry.
 
 ## Performance and limits
 
-Expected input size (a large `~/.claude/projects`), per-refresh cost in `--tail`, and what happens
-at the limits (a narrow terminal, a huge transcript).
+Expected load, timeouts, caps, backpressure, and what happens when a limit is reached.
+
+## Observability
+
+Logs, metrics, and events that make the module's behavior understandable in production. Do not
+log secrets or user content.
 
 ## Tests and acceptance
 
 - Unit tests for the module's contract and edge cases.
 - Integration tests at the module boundary.
 - The acceptance criteria that must pass before the module is considered done.
-- The fixtures the tests need so they never read the real `~/.claude`.
+- Any fake or fixture the tests need so they do not depend on a real external system.
 
 ## Migration and rollout
 
@@ -83,8 +105,8 @@ choice.
 
 ## Definition of done
 
-A short checklist: contract implemented, tests passing, `README.md` and
-`--help` updated, no forbidden dependencies, and the acceptance criteria met.
+A short checklist: contract implemented, tests passing, docs updated, no forbidden dependencies,
+and the acceptance criteria met.
 ```
 
 ## Rules of thumb
@@ -92,12 +114,21 @@ A short checklist: contract implemented, tests passing, `README.md` and
 - One capability per module. If the purpose needs "and", it may be two modules.
 - Contract first, implementation second. The agent should not discover the public interface while
   writing the code.
-- Decompose by capability, not by technical layer.
-- A module may have internal layers, such as pure logic and I/O. Other modules use only its
-  public interface.
-- Keep I/O at the edge so the module's logic can be tested with plain values.
-- Start coarse. Split when inputs, change cadence, or failure modes diverge.
+- Prefer in-process modules. A service is a deployment boundary; extract one only for scaling,
+  isolation, security, independent release cadence, or separate ownership.
+- Decompose by capability, not by controller/service/repository layers.
+- A module may have internal layers. Other modules use only its public interface.
+- Shared technical concerns — an API client, a design system, a storage adapter — can be
+  infrastructure modules. They are dependencies, not the top-level decomposition.
+- Start coarse. Split when data ownership, change cadence, failure modes, or enforcement needs
+  diverge.
+- Make the boundary real with the build system: a separate package or target for isolation, and a
+  dependency-rule check for the imports the design forbids.
 - The human owns the boundary and acceptance. The agent owns the code and tests inside it.
 - One module per implementation session where possible. If a change crosses a boundary, propose a
   contract change first.
-- Do not add a runtime dependency to make a boundary easier; Node's built-ins are the budget.
+- Language is an implementation detail. Keep framework, ORM, and runtime-specific types out of the
+  public contract so the module can later move behind a process boundary or to another language.
+- A cross-language boundary needs a language-neutral contract. One language's types do not travel.
+- Do not add a second runtime or a polyglot build system until a real capability needs it. Leave
+  the door open by keeping the boundary clean, not by building the doorway in advance.

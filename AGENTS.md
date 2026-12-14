@@ -27,10 +27,13 @@ and cost from the session transcripts in `~/.claude/projects`. It has no runtime
 
 - dclaude has no one-pager or PRD yet. If one is written, product direction goes in
   `docs/ONE_PAGER.md` and requirements in `docs/PRD.md`, and the roadmap is derived from them.
-- Load the `product-docs` skill before creating or revising those documents, a module brief, or
-  roadmap entries.
-- Load the `tech-docs` skill before writing explanations of how the tool works, such as how a
-  transcript becomes turns and calls.
+- Load the `product-docs` and `product-docs-dclaude` skills before creating or revising those
+  documents, a module brief, or roadmap entries.
+- Load the `tech-docs` and `tech-docs-dclaude` skills before writing explanations of how the tool
+  works, such as how a transcript becomes turns and calls.
+- `product-docs`, `tech-docs` and `javascript-formatting` are copies of skills shared between
+  repositories. Keep dclaude's own advice in the `-dclaude` skills, so the copies can be updated or
+  replaced without losing it.
 
 ## Reporting back
 

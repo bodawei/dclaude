@@ -44,11 +44,11 @@ The handful of jobs the product must do well. Phrase them as outcomes, not featu
 
 Describe the journeys end to end:
 
-- The first run: installing, pointing it at `~/.claude/projects`, reading the first report.
-- The everyday uses: checking what a session or project cost, exporting CSV, watching `--tail`.
-- Setting up and correcting a price file.
-- Missing, partial, or malformed input: no transcripts, a line cut off mid-write, an unknown
-  model, a bad price file.
+- The first five minutes.
+- The core loop.
+- Switching between work items or contexts.
+- Reconnecting, recovering, and exiting.
+- Sign-in, permissions, and sharing, if applicable.
 
 For each flow, name the entry point, the steps, the success state, and the failure paths.
 
@@ -57,44 +57,50 @@ For each flow, name the entry point, the steps, the success state, and the failu
 Group requirements by flow. Use stable IDs if the team tracks them. Each requirement should be
 testable and should say what the user can do or observe.
 
-### 9. Output principles and states
+### 9. UX principles and states
 
-The principles that should guide trade-offs (for example: never guess a cost; show `?` instead).
-Then the states every output must handle: no data, partial data, unknown values, and a terminal
-too narrow for everything.
+The principles that should guide trade-offs. Then the states every surface must handle: empty,
+loading, partial, error, reconnecting, expired, and closed.
 
-### 10. Data and privacy
+### 10. Data, permissions, and security
 
-What data the tool reads, where it lives, and what it must never do with it. dclaude reads local
-transcripts and a price file and writes only to stdout; say so, and say what would change that.
+What data exists, who owns it, who can see or change it, and what happens on revocation. Link to
+threat models or security project entries rather than duplicating them.
 
 ### 11. Non-functional requirements
 
-Performance on a large `~/.claude/projects`, refresh cost in `--tail`, supported Node versions,
-and platform constraints. Keep them concrete enough to verify.
+Performance, reliability, accessibility, privacy, observability, and operational constraints.
+Keep them concrete enough to verify.
 
 ### 12. Module map
 
-The implementation is designed as modules: units larger than a function, smaller than the
-program, independently testable and as independent as practical. The human designs the
-boundaries; the agent implements inside them.
+The implementation is designed as modules: units larger than a class or function, smaller than an
+app, independently testable and as independent as practical. The human designs the boundaries;
+the agent implements inside them.
 
-Modules are logical units; a file is the physical unit that holds them. Capabilities are the
-product outcomes that modules deliver. Use the words distinctly.
+Modules are logical units. Packages are the physical build/workspace units that enforce them.
+Services are deployable or process boundaries. Capabilities are the product or domain outcomes
+that modules deliver; a capability may span modules and languages. Use the words distinctly; a
+module is not a service, and a package is not a design boundary.
 
-| Module | Capability served | Where it lives | Public interface | Inputs | Depends on | Not responsible for |
-| ------ | ----------------- | -------------- | ---------------- | ------ | ---------- | ------------------- |
-|        |                   |                |                  |        |            |                     |
+| Module | Capability served | Package / project | Language / runtime | Public interface | Owns data | Depends on | Not responsible for |
+| ------ | ----------------- | ----------------- | ------------------ | ---------------- | --------- | ---------- | ------------------- |
+|        |                   |                   |                    |                  |           |            |                     |
 
 Rules for the map:
 
 - Organize by capability or domain, not by technical layer.
-- A module may have internal layers (pure logic, I/O), but other modules only use its public
-  interface.
-- Shared helpers (time and number formatting) are dependencies of capability modules, not the
-  top-level decomposition.
-- Start coarse. Split a module when its inputs, change cadence, or failure modes diverge from its
-  neighbors.
+- A module owns its data; shared tables are hidden coupling.
+- A module may have internal layers (UI, state, data access, persistence), but other modules only
+  use its public interface.
+- Shared technical concerns can be infrastructure modules: an API client, a design system, a
+  storage adapter. They are dependencies of capability modules, not the top-level decomposition.
+- A service is a deployment boundary, not a synonym for module. Extract one only for a reason.
+- Start coarse. Split a module when its data ownership, change cadence, failure modes, or
+  enforcement needs diverge from its neighbors.
+- Record the language and runtime. A module that could move to another language must expose a
+  language-neutral contract: OpenAPI, JSON Schema, protobuf/gRPC, AsyncAPI, or a CLI. One
+  language's types are not a cross-language contract.
 
 ### 13. Module briefs
 
