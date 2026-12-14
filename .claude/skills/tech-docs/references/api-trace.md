@@ -44,91 +44,79 @@ non-obvious origin, say who produced it and in which encoding.
 
 ## Worked example
 
-How one API response becomes one row in dclaude's report, so the trace has four actors and one
-easy mistake: counting the same usage several times.
+An upload that goes around the API server, so the trace has three actors and two encodings.
 
-**Backbone.** Claude Code sends a request to the Anthropic API and logs that it did. The API
-streams the response back as content blocks, with a usage object. Claude Code writes one
-transcript record per content block, and each record repeats the response's usage. dclaude reads
-the file, keeps one call per message id with the last usage it saw, and adds that call to the
-turn started by the most recent prompt you typed.
+**Backbone.** The browser asks the API to start an upload. The API records a pending upload and
+answers with a short-lived URL and form fields. The browser sends the file bytes straight to
+object storage, which never involves our server. The browser then tells the API the upload
+finished, and the API moves it from pending to ready.
 
 ```text
-Claude Code                 Anthropic API          transcript (.jsonl)            dclaude
-   │ (1) POST /v1/messages     │                          │                          │
-   │──────────────────────────>│                          │                          │
-   │ (2) api-request record ─────────────────────────────>│                          │
-   │ (3) response: content blocks + usage                 │                          │
-   │<──────────────────────────│                          │                          │
-   │ (4) one assistant record per block ─────────────────>│                          │
-   │                           │                          │ (5) read, de-duplicate   │
-   │                           │                          │─────────────────────────>│
+Browser                            API                              Object store
+   │ (1) POST /api/uploads             │                                 │
+   │──────────────────────────────────>│ create pending upload           │
+   │ (2) 201 { uploadId, uploadUrl,    │                                 │
+   │         fields }                  │                                 │
+   │<──────────────────────────────────│                                 │
+   │ (3) POST uploadUrl (multipart) ────────────────────────────────────>│
+   │<─────────────────────────────────────── 204 ───────────────────────│
+   │ (4) POST /api/uploads/{id}/complete│                                 │
+   │──────────────────────────────────>│ verify object exists, mark ready│
+   │ (5) 200 { file }                  │                                 │
+   │<──────────────────────────────────│                                 │
 ```
 
-### 1. Claude Code → API: `POST /v1/messages`
+### 1. Browser → API: `POST /api/uploads`
 
-The whole conversation so far, with cache markers. dclaude never sees this request; it only sees
-what Claude Code writes about it.
-
-### 2. Claude Code → transcript: an `api-request` record
+Body, JSON:
 
 ```json
-{ "type": "api-request", "id": "req-1", "timestamp": "2026-11-27T01:00:00.000Z" }
+{ "filename": "report.pdf", "size": 10240, "contentType": "application/pdf" }
 ```
 
-| Field       | Produced by | Meaning                                                  |
-| ----------- | ----------- | -------------------------------------------------------- |
-| `id`        | Claude Code | Referenced by the response's records as `requestRef`.    |
-| `timestamp` | Claude Code | When the request was sent; dclaude uses it as the start. |
-
-> When a response has no matching `api-request` record, dclaude uses its first record's
-> timestamp as the start, so `secs` is shorter than the real wait.
-
-### 3. API → Claude Code: content blocks and usage
-
-The response's text, thinking and tool-use blocks, and one usage object for the whole response.
-The token counts are the API's; Claude Code does not compute them.
-
-### 4. Claude Code → transcript: one `assistant` record per block
+### 2. API → browser: `201 { uploadId, uploadUrl, fields }`
 
 ```json
 {
-  "type": "assistant",
-  "requestRef": "req-1",
-  "timestamp": "2026-11-27T01:00:02.000Z",
-  "message": {
-    "id": "msg_01",
-    "model": "claude-opus-5-5",
-    "usage": {
-      "input_tokens": 3,
-      "cache_creation_input_tokens": 100,
-      "cache_read_input_tokens": 1000,
-      "output_tokens": 50
-    }
-  }
+  "uploadId": "up_8fJ2",
+  "uploadUrl": "https://storage.example.com/bucket/uploads/up_8fJ2",
+  "fields": { "policy": "…", "signature": "…" },
+  "expiresAt": "2026-11-19T12:10:00.000Z"
 }
 ```
 
-| Field           | Produced by   | Meaning                                                 |
-| --------------- | ------------- | ------------------------------------------------------- |
-| `message.id`    | Anthropic API | The same on every record of one response.               |
-| `message.usage` | Anthropic API | Repeated on every record; a later record may be larger. |
-| `requestRef`    | Claude Code   | Points back at the `api-request` record in step 2.      |
-| `timestamp`     | Claude Code   | When this block was written; the last one is the end.   |
+| Field       | Produced by | Meaning                                                             |
+| ----------- | ----------- | ------------------------------------------------------------------- |
+| `uploadId`  | our API     | Our row id. The storage provider never sees it.                     |
+| `uploadUrl` | our API     | Signed URL from the storage provider's SDK; expires in ten minutes. |
+| `fields`    | our API     | Form fields the provider requires; pass them through unmodified.    |
+| `expiresAt` | our API     | Derived from the signature's expiry, for the client's UI only.      |
 
-> A response with three blocks writes three records with the same usage. Summing them would
-> triple the tokens and the cost. That is the reason for step 5.
+> The URL and signature are produced by the storage SDK, but the API decides the key prefix and
+> the expiry. The client must not rewrite `fields`; the signature covers their exact values.
 
-### 5. Transcript → dclaude: read and de-duplicate
+### 3. Browser → object store: `POST <uploadUrl>` (multipart)
 
-`parseTranscriptUncached` (in `lib/load/transcripts.mjs`, the loading layer) reads every line, skipping a line cut off mid-write. For an `assistant`
-record with usage, it looks up `message.id`: the first record creates a call in the current turn,
-and each later one replaces the call's usage and end time. A `user` record that is a typed prompt
-starts a new turn; one that only carries tool results does not.
+The bytes go directly to the provider, so they never pass through our API or its logs. The
+browser receives `204 No Content`; the provider's response body is empty and is not parsed.
 
-The call's `input` is computed here, by dclaude: `input_tokens + cache_creation_input_tokens +
-cache_read_input_tokens`. Its cost is computed later, in the transformation layer, by `costOf` (`lib/transform/costs.mjs`) from the price file, and is
-`null` (shown as `?`) when the model or one of the call's flags has no price.
+> This is a cross-origin request, so the bucket needs a CORS rule for the app's origin. That rule
+> is a deployment dependency, not a runtime one, and it is the usual cause of a "network error"
+> here.
+
+### 4. Browser → API: `POST /api/uploads/{id}/complete`
+
+No body. The API checks with the provider that the object exists at the expected key and size,
+then flips the row from `pending` to `ready`.
+
+### 5. API → browser: `200 { file }`
+
+```json
+{ "file": { "id": "up_8fJ2", "name": "report.pdf", "size": 10240, "state": "ready" } }
+```
+
+The browser can now show the file. Nothing is stored twice: the row holds metadata, the bytes live
+in the bucket.
 
 ## Provenance worksheet
 

@@ -1,6 +1,6 @@
 ---
 name: tech-docs
-description: Use when writing, restructuring, or reviewing technical documentation such as API or protocol walkthroughs, architecture and design notes, reference pages, runbooks, and how-to guides, including requests like "explain how this works", "turn this into documentation", "where should this go", "restructure this doc", or "review this for clarity". Covers document shapes, the operation-across-an-API-trace structure, how to present data structures, provenance and encoding rules, and a review checklist. Do not use for product direction documents (one-pager, PRD, roadmap); use the product-docs skill for those.
+description: Use when writing, restructuring, or reviewing technical documentation such as API or protocol walkthroughs, architecture and design notes, reference pages, runbooks, how-to guides, and module ERDs (Engineering Requirements Documents, `docs/ERD-<Module>.md`) with their public types, function contracts, `PREFIX-N` requirements and error model, including requests like "explain how this works", "turn this into documentation", "where should this go", "restructure this doc", or "review this for clarity". Covers document shapes, the operation-across-an-API-trace structure, how to present data structures, provenance and encoding rules, a review checklist, and how to write an ERD. Do not use for product direction documents (one-pager, PRD, roadmap); use the product-docs skill for those.
 ---
 
 # Technical documents
@@ -11,13 +11,8 @@ this fact. Prose that sounds authoritative while leaving those questions open is
 shorter document that answers them.
 
 This skill covers documents that explain how a system works: reference pages, API and protocol
-walkthroughs, architecture notes, runbooks, and how-to guides. Product intent lives elsewhere.
-
-In dclaude the usual subject is a data path: how Claude Code's transcript records become turns,
-calls, costs, and lines on screen. Treat each hop (API to Claude Code, Claude Code to the
-`.jsonl` file, the file to dclaude's parser, the parser to a report) as a message in the trace
-below. The questions that matter most are which side produced a field and whether a number has
-been de-duplicated, summed, or estimated.
+walkthroughs, architecture notes, runbooks, and how-to guides. It also covers the ERD, which
+specifies what a module must do before it is built. Product intent lives elsewhere.
 
 ## Pick the shape before writing
 
@@ -31,6 +26,7 @@ technical document becomes hard to follow.
 | Protocol or mechanism  | "How does it work underneath?" | actors, data, guarantees, trust boundaries      |
 | Design or architecture | "Why is it built this way?"    | boundaries, ownership, alternatives, trade-offs |
 | How-to or runbook      | "How do I do this?"            | preconditions, steps, verification, recovery    |
+| ERD                    | "What must this module do?"    | types, contracts, testable requirements, errors |
 
 A walkthrough that stops to justify a design decision loses its thread; link to the design note.
 A design note that narrates every request is a walkthrough in disguise.
@@ -61,9 +57,9 @@ models of the same operation.
 
 ### Name direction and payload in the heading
 
-Use "Claude Code → transcript: one `assistant` record per content block", not "the parser reads
-usage". For HTTP, state method and path, and say explicitly whether there is a body ("no body",
-"body is `{}`"). For a file, say what record type is written and how often.
+Use "Browser → server: `POST /api/orders`", not "Server calls `createOrder()`". State method and
+path, and say explicitly whether there is a body or query string ("no body", "body is `{}`",
+"query: `?since=…`").
 
 Reason: the first question on reaching a step is what crosses the wire.
 
@@ -147,6 +143,22 @@ link to it rather than restating it, and the glossary holds the one-line version
 Reason: duplicated descriptions drift. The copy someone forgets to update becomes the one a
 reader trusts.
 
+## Module ERD
+
+An ERD is the specification a module is built and tested against. The other shapes describe a
+system; an ERD binds it. Three rules set it apart:
+
+- Every testable rule is a `PREFIX-N` "shall" requirement, stated once. Prose explains, and never
+  restates or contradicts a requirement.
+- The public contract comes first, in the caller's terms. Endpoints, payloads, and mapping follow
+  as implementation details.
+- A gap stays visible, with a marker such as "[Error type TBD]" and an entry in the open-issues
+  appendix.
+
+Read `references/erd.md` before writing, revising, or reviewing one. It has the document outline,
+ID and wording rules, how to specify types and remote APIs, and a readiness checklist. When an ERD
+needs a step-by-step account of a call, write that part as an operation walkthrough.
+
 ## Review pass
 
 Read the document against these questions in order. They catch most of the errors in this genre.
@@ -176,7 +188,9 @@ and the document is the place to find out which.
 - Documenting only the happy path, with failures left to a page nobody reads.
 - Describing a binary structure as if it were JSON because JSON is easier to write.
 
-## Reference
+## References
 
-`references/api-trace.md` — a fill-in template for an operation walkthrough, a worked example, and
-a provenance worksheet.
+- `references/api-trace.md` — a fill-in template for an operation walkthrough, a worked example, and
+  a provenance worksheet.
+- `references/erd.md` — how to write a module ERD, and the checklist for calling one ready to
+  implement.

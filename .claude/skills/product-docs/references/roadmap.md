@@ -5,8 +5,7 @@
 The roadmap sequences work derived from the PRD. It answers **what are we doing next, and in what
 order?** It is not the product definition, and it is not a feature wish list.
 
-The product source of truth is `docs/ONE_PAGER.md` plus `docs/PRD.md`, once they exist. The
-roadmap points at them.
+The product source of truth is `docs/ONE_PAGER.md` plus `docs/PRD.md`. The roadmap points at them.
 
 ## Status model
 
@@ -60,7 +59,7 @@ The commands or manual checks that must pass before this moves to `done`.
 2. Identify the smallest sequence that makes the core flow work end to end.
 3. Sequence by risk and dependency, not by layer.
 4. Mark anything that depends on an unresolved product decision as `onhold` or `blocked`.
-5. Keep one-session tasks out of the roadmap; they belong in `.context/todos.md` or the PR
+5. Keep one-session tasks out of the roadmap; they belong in the project's task list or the PR
    description.
 6. When the product intent changes, update the PRD first, then re-derive the roadmap.
 
@@ -71,5 +70,5 @@ The commands or manual checks that must pass before this moves to `done`.
 - Do not preserve stale projects for appearance. Rewrite or remove them.
 - Update `Current state` and `Next actions` at the end of any session that changes them.
 - Keep the overview table and the project sections consistent.
-- The current entries were seeded from a code review on 2026-11-27, not from a PRD. P0 is
-  historical. Re-derive them once a PRD exists.
+- Never renumber or reuse a project ID. A new project takes the next free number, even when it is
+  sequenced before older ones.
