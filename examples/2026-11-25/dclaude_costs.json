@@ -157,6 +157,33 @@
       "us-inference": 1.1
     }
   },
+  "claude-opus-5-6": {
+    "input": {
+      "dollarCost": 4,
+      "perTokens": 1000000
+    },
+    "5mPromptCacheWrite": {
+      "dollarCost": 5,
+      "perTokens": 1000000
+    },
+    "60mPromptCacheWrite": {
+      "dollarCost": 8,
+      "perTokens": 1000000
+    },
+    "hitAndRefresh": {
+      "dollarCost": 0.2,
+      "perTokens": 1000000
+    },
+    "output": {
+      "dollarCost": 20,
+      "perTokens": 1000000
+    },
+    "multipliers": {
+      "batch": 0.5,
+      "fast": 2,
+      "us-inference": 1.1
+    }
+  },
   "claude-opus-5-5": {
     "input": {
       "dollarCost": 4,
@@ -363,6 +390,32 @@
     },
     "multipliers": {
       "batch": 0.5
+    }
+  },
+  "claude-sonnet-5-6": {
+    "input": {
+      "dollarCost": 2,
+      "perTokens": 1000000
+    },
+    "5mPromptCacheWrite": {
+      "dollarCost": 2.5,
+      "perTokens": 1000000
+    },
+    "60mPromptCacheWrite": {
+      "dollarCost": 4,
+      "perTokens": 1000000
+    },
+    "hitAndRefresh": {
+      "dollarCost": 0.1,
+      "perTokens": 1000000
+    },
+    "output": {
+      "dollarCost": 10,
+      "perTokens": 1000000
+    },
+    "multipliers": {
+      "batch": 0.5,
+      "us-inference": 1.1
     }
   },
   "claude-sonnet-5-5": {
